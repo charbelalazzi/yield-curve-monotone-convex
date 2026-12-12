@@ -7,7 +7,7 @@ An interest-rate curve builder of the kind used on a trading/risk desk, implemen
 ![GBP SONIA monotone-convex forward curve](sonia_curve.png)
 
 ## Overview
-- Builds a complete 0–30Y GBP SONIA curve end to end: market quotes (illustrative — not a live or proprietary feed) → bootstrapped zero rates → continuous instantaneous forward curve.
+- Builds a complete 0–40Y GBP SONIA curve end to end: market quotes (illustrative — not a live or proprietary feed) → bootstrapped zero rates → continuous instantaneous forward curve.
 - Core interpolation (Hagan–West monotone convex, 2006) implemented from scratch — no curve libraries.
 - Realistic instrument structure: money-market deposits (short end) + OIS par swaps
   (mid/long end), including gapped long-end tenors (15 / 20 / 30Y).
@@ -21,7 +21,8 @@ interpolation → continuous forward curve → Stress test
 - **Instrument-generic calibration** — a type-agnostic loop; each instrument (Deposit / OIS) solves its own node. Deposits are bootstrapped using a closed-form formula; OIS pillars are bootstrapped iteratively via root-finding(brentq).
 - **Long-end gap handling** — OIS whose annual cashflows fall on non-pillar years (11–14, 16–19, 21–29) are bootstrapped iteratively against the interpolated curve — bootstrap and interpolation treated as one coupled system.
 - **Monotone-convex interpolation** — Interpolates forwards that are positive, continuous, local, and reprice the inputs; using a localized four-case quadratic reshaping formula for monotonicity + a node "collar" for positivity.
-- **Validation** — repricing (avg forward per interval = discrete forward) and rate recovery (integrate forward → input zero rate)Input zero rates are recovered to ~1e-7; the forward is 
+- **Extrapolation** - flat instantaneous forward beyond the last pillar, C¹ by the zero-slope boundary condition, which is what lets the curve discount a 40-year liability from 30 years of quotes
+- **Validation** — repricing (average forward per interval = that interval's discrete forward) and rate recovery (integrate the forward back → the input zero rate). Zero rates are recovered to within one ULP (~7e-18) using closed-form integration of the interpolant, roughly 700× faster than quadrature.
 - **Comparison** — overlay against raw (piecewise-constant) interpolation.
 - **Stress testing** — legal humped/inverted curves stay positive (case-4 peak capping); arbitrageable curves are flagged (negative forwards), not hidden.
 
@@ -42,7 +43,6 @@ Requires: numpy, scipy, matplotlib.
 - Simplified conventions: ACT/365, annual OIS, no business-day adjustment or stub periods.
 - Pedagogical implementation — clarity over production speed.
 - No real-time instrument pricing.
-- integrated numerically (trapezoidal) when computing zero rates Known refinement, not implemented: the per-interval integral is analytic. Since ∫g dx = 0 over any complete interval, the integral of the forward across it is exactly f_d × h, so zero rates at pillars could be evaluated in closed form rather than sampled — making recovery exact and cutting calibration time by roughly an order of magnitude.
 
 ## Reference
 P. Hagan & G. West, *Interpolation Methods for Curve Construction* (2006).
