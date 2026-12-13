@@ -1,0 +1,9 @@
+Metadata-Version: 2.4
+Name: sonia-curve
+Version: 0.1.0
+Summary: GBP SONIA curve: bootstrapping and Hagan-West monotone convex interpolation
+Requires-Python: >=3.10
+Requires-Dist: numpy
+Requires-Dist: scipy
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"

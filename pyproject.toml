@@ -1,0 +1,16 @@
+[project]
+name = "sonia-curve"
+version = "0.1.0"
+description = "GBP SONIA curve: bootstrapping and Hagan-West monotone convex interpolation"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["sonia_curve"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
