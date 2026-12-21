@@ -44,3 +44,33 @@ def calibrate (instruments):
         if (f <= 0):
             print(f"WARNING: negative forward {f:.4%} between {mats[i]:.4f}y and {mats[i+1]:.4f}y")
     return nodes
+
+
+def repricing_errors(nodes, instruments):
+    """Model par rate minus market quote, per OIS. Deposits solve exactly."""
+    mats, f_d, f_nodes = build_curve([m for m, _ in nodes], [r for _, r in nodes])
+    df = lambda t: np.exp(-zero_rate(t, mats, f_d, f_nodes) * t)
+    return {inst.maturity:
+            (1 - df(inst.maturity)) / sum(df(t) for t in inst.payment_schedule()) - inst.rate
+            for inst in instruments if isinstance(inst, OIS)}
+
+
+def calibrate_iterated(instruments, tol=1e-8, max_passes=10):
+    """Repeat the bootstrap until every instrument reprices to within tol.
+
+    A single pass places each node against the nodes to its LEFT only, because
+    later instruments do not exist yet. Monotone convex interpolation is not
+    local, so adding a node reshapes the forwards in the intervals before it
+    and the earlier instruments stop repricing. Each further pass re-solves
+    every node against the full node set, which converges quickly.
+    """
+    insts = sorted(instruments, key=lambda i: i.maturity)
+    nodes = calibrate(insts)
+    for _ in range(max_passes):
+        worst = max(abs(e) for e in repricing_errors(nodes, insts).values())
+        if worst < tol:
+            return nodes
+        for inst in insts:
+            others = [(m, r) for m, r in nodes if m != inst.maturity]
+            nodes = sorted(others + [(inst.maturity, inst.solve_node(others))])
+    raise RuntimeError(f"calibration did not converge: worst error {worst * 1e4:.6f} bp")

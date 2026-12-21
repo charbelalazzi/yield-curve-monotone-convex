@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from sonia_curve import (
     g_eval, g_integral, build_curve, inst_forward, zero_rate,
-    Deposit, OIS, calibrate,
+    Deposit, OIS, calibrate, repricing_errors, calibrate_iterated
 )
 
 DEPOSITS = [
@@ -14,6 +14,10 @@ OIS_QUOTES = [
     (7, 0.0494), (8, 0.0497), (9, 0.0499), (10, 0.0500),
     (15, 0.0503), (20, 0.0502), (30, 0.0495),
 ]
+
+@pytest.fixture(scope="module")
+def instruments():
+    return [Deposit(T, r) for T, r in DEPOSITS] + [OIS(T, r) for T, r in OIS_QUOTES]
 
 
 @pytest.fixture(scope="module")
@@ -91,3 +95,20 @@ def test_zero_rate_matches_fine_quadrature(curve):
         seg = np.linspace(0, T, 200001)
         num = np.trapezoid([inst_forward(t, mats, f_d, f_nodes) for t in seg], seg) / T
         assert abs(zero_rate(T, mats, f_d, f_nodes) - num) < 1e-9
+
+def test_iterated_calibration_reprices_every_instrument(instruments):
+    errs = repricing_errors(calibrate_iterated(instruments), instruments)
+    worst = max(abs(e) for e in errs.values()) * 1e4
+    assert worst < 1e-3, f"worst repricing error {worst:.6f} bp"
+
+
+def test_single_pass_calibration_does_not_reprice(instruments):
+    """Documents the defect that calibrate_iterated exists to fix.
+
+    Monotone convex interpolation is non-local, so placing a later node
+    reshapes the forwards before it and earlier instruments stop repricing.
+    If this ever goes green, the interpolation became local and
+    calibrate_iterated is redundant.
+    """
+    errs = repricing_errors(calibrate(instruments), instruments)
+    assert max(abs(e) for e in errs.values()) * 1e4 > 1e-2
